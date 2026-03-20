@@ -968,8 +968,8 @@ export const STRINGS_EN = {
             },
             fileNameIconMap: {
                 name: 'File name icon map',
-                desc: 'Files containing the text get the specified icon. One mapping per line: text=icon',
-                placeholder: '# Text=icon\nmeeting=LiCalendar\ninvoice=PhReceipt',
+                desc: 'Files containing the text get the specified icon. Optionally add a color with :#hex. One mapping per line: text=icon or text=icon:#color',
+                placeholder: '# text=icon\n# text=icon:#color\nmeeting=LiCalendar\ninvoice=PhReceipt:#ef4444',
                 editTooltip: 'Edit mappings'
             },
             showCategoryIcons: {
@@ -978,8 +978,8 @@ export const STRINGS_EN = {
             },
             fileTypeIconMap: {
                 name: 'File type icon map',
-                desc: 'Files with the extension get the specified icon. One mapping per line: extension=icon',
-                placeholder: '# Extension=icon\ncpp=LiFileCode\npdf=RaBook',
+                desc: 'Files with the extension get the specified icon. Optionally add a color with :#hex. One mapping per line: extension=icon or extension=icon:#color',
+                placeholder: '# Extension=icon\n# Extension=icon:#color\ncpp=LiFileCode\npdf=RaBook:#ef4444',
                 editTooltip: 'Edit mappings'
             },
             optimizeNoteHeight: {

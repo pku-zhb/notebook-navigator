@@ -20,7 +20,7 @@ import { TFile } from 'obsidian';
 import { hasExcalidrawFrontmatterFlag, isExcalidrawFile } from './fileNameUtils';
 import { isImageExtension } from './fileTypeUtils';
 import type { IconId } from '../services/icons/types';
-import { deserializeIconFromFrontmatter } from './iconizeFormat';
+import { deserializeIconFromFrontmatter, parseIconColorSuffix } from './iconizeFormat';
 
 export type FileIconFallbackMode = 'none' | 'file';
 
@@ -40,6 +40,7 @@ export interface FileIconResolutionSettings {
 export interface FileNameIconNeedle {
     needle: string;
     iconId: IconId;
+    color: string | null;
 }
 
 export interface ResolveFileIconIdOptions {
@@ -86,14 +87,15 @@ export function buildFileNameIconNeedles(iconMap: Record<string, string>): FileN
         }
 
         // Preserve whitespace in the key to allow matching patterns like 'ai ' (with trailing space)
+        const { base, color } = parseIconColorSuffix(value);
         const needle = key.toLowerCase();
-        const iconId = deserializeIconFromFrontmatter(value.trim()) ?? '';
+        const iconId = deserializeIconFromFrontmatter(base.trim()) ?? '';
         // Reject keys that are empty when trimmed, but allow keys with leading/trailing whitespace
         if (needle.trim().length === 0 || !iconId) {
             return;
         }
 
-        needles.push({ needle, iconId });
+        needles.push({ needle, iconId, color });
     });
 
     needles.sort((a, b) => {
@@ -125,9 +127,40 @@ export function resolveFileNameMatchIconIdFromNeedles(basename: string, needles:
     return null;
 }
 
+export function resolveFileNameMatchColorFromNeedles(
+    basename: string,
+    needles: readonly FileNameIconNeedle[]
+): string | null {
+    const fileName = basename.toLowerCase();
+    if (!fileName) {
+        return null;
+    }
+
+    for (const entry of needles) {
+        if (!entry.needle || !entry.iconId) {
+            continue;
+        }
+        if (fileName.includes(entry.needle)) {
+            return entry.color;
+        }
+    }
+
+    return null;
+}
+
 export function resolveFileNameMatchIconId(basename: string, iconMap: Record<string, string>): IconId | null {
     const needles = buildFileNameIconNeedles(iconMap);
     return resolveFileNameMatchIconIdFromNeedles(basename, needles);
+}
+
+export function resolveFileTypeIconColor(
+    fileTypeIconKey: string,
+    iconMap: Record<string, string>
+): string | null {
+    if (!fileTypeIconKey) return null;
+    const raw = iconMap[fileTypeIconKey];
+    if (!raw) return null;
+    return parseIconColorSuffix(raw).color;
 }
 
 export function resolveFileTypeIconId(fileTypeIconKey: string, iconMap: Record<string, string>): IconId | null {
@@ -137,8 +170,9 @@ export function resolveFileTypeIconId(fileTypeIconKey: string, iconMap: Record<s
 
     const resolved = iconMap[fileTypeIconKey] ?? BUILT_IN_FILE_TYPE_ICON_MAP[fileTypeIconKey];
     if (resolved) {
-        const deserialized = deserializeIconFromFrontmatter(resolved);
-        return deserialized ?? resolved;
+        const { base } = parseIconColorSuffix(resolved);
+        const deserialized = deserializeIconFromFrontmatter(base);
+        return deserialized ?? base;
     }
 
     if (isImageExtension(fileTypeIconKey)) {

@@ -19,8 +19,10 @@ import { describe, expect, it } from 'vitest';
 import {
     buildFileNameIconNeedles,
     resolveFileIconId,
+    resolveFileNameMatchColorFromNeedles,
     resolveFileNameMatchIconId,
     resolveFileNameMatchIconIdFromNeedles,
+    resolveFileTypeIconColor,
     resolveFileTypeIconId,
     resolveFileTypeIconKey
 } from '../../src/utils/fileIconUtils';
@@ -132,5 +134,65 @@ describe('resolveFileTypeIconKey', () => {
         };
 
         expect(resolveFileTypeIconKey(file, metadataCacheStub)).toBe('md');
+    });
+});
+
+describe('resolveFileTypeIconId with color in map', () => {
+    it('returns icon id without color suffix', () => {
+        expect(resolveFileTypeIconId('pdf', { pdf: 'LiBook:#ef4444' })).toBe('book');
+    });
+
+    it('returns icon id normally when no color', () => {
+        expect(resolveFileTypeIconId('pdf', { pdf: 'LiBook' })).toBe('book');
+    });
+});
+
+describe('resolveFileTypeIconColor', () => {
+    it('returns color from map entry', () => {
+        expect(resolveFileTypeIconColor('pdf', { pdf: 'LiBook:#ef4444' })).toBe('#ef4444');
+    });
+
+    it('returns null when no color in entry', () => {
+        expect(resolveFileTypeIconColor('pdf', { pdf: 'LiBook' })).toBeNull();
+    });
+
+    it('returns null for missing key', () => {
+        expect(resolveFileTypeIconColor('pdf', {})).toBeNull();
+    });
+
+    it('returns null for empty key', () => {
+        expect(resolveFileTypeIconColor('', { pdf: 'LiBook:#ef4444' })).toBeNull();
+    });
+});
+
+describe('buildFileNameIconNeedles with color', () => {
+    it('stores color on needle and strips from iconId', () => {
+        const needles = buildFileNameIconNeedles({ meeting: 'LiCalendar:#3b82f6' });
+        expect(needles).toHaveLength(1);
+        expect(needles[0].iconId).toBe('calendar');
+        expect(needles[0].color).toBe('#3b82f6');
+    });
+
+    it('sets color to null when no color suffix', () => {
+        const needles = buildFileNameIconNeedles({ meeting: 'LiCalendar' });
+        expect(needles).toHaveLength(1);
+        expect(needles[0].color).toBeNull();
+    });
+});
+
+describe('resolveFileNameMatchColorFromNeedles', () => {
+    it('returns color of matched needle', () => {
+        const needles = buildFileNameIconNeedles({ meeting: 'LiCalendar:#3b82f6' });
+        expect(resolveFileNameMatchColorFromNeedles('Meeting notes', needles)).toBe('#3b82f6');
+    });
+
+    it('returns null when matched needle has no color', () => {
+        const needles = buildFileNameIconNeedles({ meeting: 'LiCalendar' });
+        expect(resolveFileNameMatchColorFromNeedles('Meeting notes', needles)).toBeNull();
+    });
+
+    it('returns null when no needle matches', () => {
+        const needles = buildFileNameIconNeedles({ meeting: 'LiCalendar:#3b82f6' });
+        expect(resolveFileNameMatchColorFromNeedles('Invoice 2025', needles)).toBeNull();
     });
 });

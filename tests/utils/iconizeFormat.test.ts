@@ -26,7 +26,8 @@ import {
     serializeIconMapRecord,
     serializeIconForFrontmatter,
     deserializeIconFromFrontmatter,
-    deserializeIconFromFrontmatterCompat
+    deserializeIconFromFrontmatterCompat,
+    parseIconColorSuffix
 } from '../../src/utils/iconizeFormat';
 
 const ENGLAND_FLAG_TAG_SEQUENCE = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
@@ -228,5 +229,64 @@ describe('serializeIconMapRecord', () => {
         const text = serializeIconMapRecord({ '#inbox': 'LiCalendar' });
         expect(text).toBe("'#inbox'=LiCalendar");
         expect(parseIconMapText(text, normalizeFileNameIconMapKey).map['#inbox']).toBe('LiCalendar');
+    });
+});
+
+describe('parseIconColorSuffix', () => {
+    it('returns null color for plain icon id', () => {
+        expect(parseIconColorSuffix('RaBook')).toEqual({ base: 'RaBook', color: null });
+    });
+
+    it('extracts 6-digit hex color', () => {
+        expect(parseIconColorSuffix('RaBook:#ef4444')).toEqual({ base: 'RaBook', color: '#ef4444' });
+    });
+
+    it('extracts 3-digit hex color', () => {
+        expect(parseIconColorSuffix('RaBook:#f00')).toEqual({ base: 'RaBook', color: '#f00' });
+    });
+
+    it('extracts 8-digit hex color with alpha', () => {
+        expect(parseIconColorSuffix('RaBook:#ef444488')).toEqual({ base: 'RaBook', color: '#ef444488' });
+    });
+
+    it('returns null color for invalid hex', () => {
+        expect(parseIconColorSuffix('RaBook:#xyz')).toEqual({ base: 'RaBook:#xyz', color: null });
+    });
+
+    it('returns null color when base would be empty', () => {
+        expect(parseIconColorSuffix(':#ef4444')).toEqual({ base: ':#ef4444', color: null });
+    });
+
+    it('handles provider-prefixed icon with color', () => {
+        expect(parseIconColorSuffix('emoji:📄:#ef4444')).toEqual({ base: 'emoji:📄', color: '#ef4444' });
+    });
+
+    it('returns null color for empty input', () => {
+        expect(parseIconColorSuffix('')).toEqual({ base: '', color: null });
+    });
+});
+
+describe('parseIconMapText with color suffix', () => {
+    it('preserves color suffix through normalization', () => {
+        const result = parseIconMapText('pdf=LiBook:#ef4444', normalizeFileTypeIconMapKey);
+        expect(result.map['pdf']).toBe('LiBook:#ef4444');
+        expect(result.invalidLines).toHaveLength(0);
+    });
+
+    it('normalizes icon id while preserving color', () => {
+        const result = parseIconMapText('pdf=RaBook:#3b82f6', normalizeFileTypeIconMapKey);
+        expect(result.invalidLines).toHaveLength(0);
+        const value = result.map['pdf'];
+        expect(value).toMatch(/#3b82f6$/);
+    });
+
+    it('rejects entry with invalid color format as invalid icon', () => {
+        const result = parseIconMapText('pdf=RaBook:#xyz', normalizeFileTypeIconMapKey);
+        expect(result.invalidLines).toHaveLength(1);
+    });
+
+    it('handles entry without color normally', () => {
+        const result = parseIconMapText('pdf=LiBook', normalizeFileTypeIconMapKey);
+        expect(result.invalidLines).toHaveLength(0);
     });
 });

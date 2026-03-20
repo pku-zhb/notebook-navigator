@@ -467,6 +467,24 @@ export function normalizeIconMapEntry(key: string, iconId: string, normalizeKey:
     return { key: normalizedKey, iconId: normalizedIconValue };
 }
 
+const ICON_COLOR_REGEX = /^#[0-9a-fA-F]{3,8}$/;
+
+export function parseIconColorSuffix(value: string): { base: string; color: string | null } {
+    const separatorIndex = value.lastIndexOf(':#');
+    if (separatorIndex <= 0) {
+        return { base: value, color: null };
+    }
+
+    const base = value.substring(0, separatorIndex);
+    const colorCandidate = value.substring(separatorIndex + 1);
+
+    if (ICON_COLOR_REGEX.test(colorCandidate)) {
+        return { base, color: colorCandidate };
+    }
+
+    return { base: value, color: null };
+}
+
 /**
  * Normalizes an icon value from icon map input to match the value stored in frontmatter.
  * Returns null for invalid or unrecognized identifiers.
@@ -477,26 +495,38 @@ function normalizeIconMapIconValue(iconId: string): string | null {
         return null;
     }
 
+    // Strip color suffix before normalization.
+    // If the input looks like it has a color suffix (contains ':#') but parsing rejected it
+    // (invalid hex), treat the whole entry as invalid.
+    const { base, color } = parseIconColorSuffix(trimmed);
+    if (color === null && trimmed.includes(':#')) {
+        return null;
+    }
+
     // Preserve plain emoji values as-is (matches frontmatter storage).
-    const emojiOnly = extractFirstEmoji(trimmed);
-    if (emojiOnly && emojiOnly === trimmed) {
-        return emojiOnly;
+    const emojiOnly = extractFirstEmoji(base);
+    if (emojiOnly && emojiOnly === base) {
+        return color ? `${emojiOnly}:${color}` : emojiOnly;
     }
 
     // Heuristic: treat unknown Iconize-style identifiers as invalid rather than lucide names.
     // Example: "Si" should not be interpreted as a lucide icon.
-    const converted = convertIconizeToIconId(trimmed);
-    if (!converted && !trimmed.includes(':') && /[A-Z]/.test(trimmed) && !/[-_]/.test(trimmed)) {
+    const converted = convertIconizeToIconId(base);
+    if (!converted && !base.includes(':') && /[A-Z]/.test(base) && !/[-_]/.test(base)) {
         return null;
     }
 
-    const canonical = deserializeIconFromFrontmatter(trimmed);
+    const canonical = deserializeIconFromFrontmatter(base);
     if (!canonical) {
         return null;
     }
 
     const serialized = serializeIconForFrontmatter(canonical);
-    return serialized && serialized.length > 0 ? serialized : null;
+    if (!serialized || serialized.length === 0) {
+        return null;
+    }
+
+    return color ? `${serialized}:${color}` : serialized;
 }
 
 export function normalizeIconMapRecord(record: Record<string, string>, normalizeKey: (input: string) => string): Record<string, string> {

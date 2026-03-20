@@ -57,7 +57,13 @@ import { getTooltipPlacement } from '../utils/domUtils';
 import { openFileInContext } from '../utils/openFileInContext';
 import { FILE_VISIBILITY, getExtensionSuffix, shouldDisplayFile } from '../utils/fileTypeUtils';
 import { resolveFolderDecorationColors } from '../utils/folderDecoration';
-import { resolveFileDragIconId, resolveFileIconId } from '../utils/fileIconUtils';
+import {
+    resolveFileDragIconId,
+    resolveFileIconId,
+    resolveFileTypeIconColor,
+    resolveFileTypeIconKey,
+    resolveFileNameMatchColorFromNeedles
+} from '../utils/fileIconUtils';
 import {
     getFileItemLayoutState,
     isListPaneCompactMode,
@@ -381,6 +387,20 @@ export const FileItem = React.memo(function FileItem({
     const extensionSuffix = useMemo(() => getExtensionSuffix(file), [file]);
     const fileIconId = metadataService.getFileIcon(file.path);
     const fileColor = metadataService.getFileColor(file.path);
+
+    const fileTypeColorFromMap = useMemo(() => {
+        if (fileColor) return null;
+        const fileTypeKey = resolveFileTypeIconKey(file, app.metadataCache);
+        return resolveFileTypeIconColor(fileTypeKey, settings.fileTypeIconMap);
+    }, [fileColor, file, app.metadataCache, settings.fileTypeIconMap, metadataVersion]);
+
+    const fileNameColorFromMap = useMemo(() => {
+        if (fileColor || fileTypeColorFromMap) return null;
+        return resolveFileNameMatchColorFromNeedles(displayName, fileNameIconNeedles);
+    }, [fileColor, fileTypeColorFromMap, displayName, fileNameIconNeedles]);
+
+    const effectiveFileColor = fileColor ?? fileTypeColorFromMap ?? fileNameColorFromMap;
+
     const customFileBackgroundColor = metadataService.getFileBackgroundColor(file.path);
     const unfinishedTaskBackgroundColor =
         settings.showFileBackgroundUnfinishedTask && hasUnfinishedTasks ? settings.unfinishedTaskBackgroundColor : undefined;
@@ -392,7 +412,8 @@ export const FileItem = React.memo(function FileItem({
     const isExternalFile = useMemo(() => {
         return !shouldDisplayFile(file, FILE_VISIBILITY.SUPPORTED, app);
     }, [app, file]);
-    const allowCategoryIcons = settings.showCategoryIcons || (settings.colorIconOnly && Boolean(fileColor));
+    const hasAnyIconColor = Boolean(fileColor) || Boolean(fileTypeColorFromMap) || Boolean(fileNameColorFromMap);
+    const allowCategoryIcons = settings.showCategoryIcons || (settings.colorIconOnly && hasAnyIconColor);
     // Determine the actual icon to display, considering custom icon and colorIconOnly setting
     const effectiveFileIconId = useMemo(() => {
         void metadataVersion;
@@ -435,7 +456,7 @@ export const FileItem = React.memo(function FileItem({
         unfinishedTaskIconId
     ]);
     // Determine whether to apply color to the file name instead of the icon
-    const applyColorToName = Boolean(fileColor) && !settings.colorIconOnly;
+    const applyColorToName = Boolean(effectiveFileColor) && !settings.colorIconOnly;
     // Icon to use when dragging the file
     const dragIconId = useMemo(() => {
         void metadataVersion;
@@ -458,10 +479,10 @@ export const FileItem = React.memo(function FileItem({
         }
         return true;
     }, [effectiveFileIconId, showFileIcons]);
-    const fileIconHasColor = Boolean(fileColor) && !showFileIconUnfinishedTask;
-    const fileIconStyle = fileColor && !showFileIconUnfinishedTask ? ({ color: fileColor } as React.CSSProperties) : undefined;
+    const fileIconHasColor = Boolean(effectiveFileColor) && !showFileIconUnfinishedTask;
+    const fileIconStyle = effectiveFileColor && !showFileIconUnfinishedTask ? ({ color: effectiveFileColor } as React.CSSProperties) : undefined;
     const fileIconClassName = showFileIconUnfinishedTask ? 'nn-file-icon nn-file-icon-unfinished-task' : 'nn-file-icon';
-    const dragIconColor = showFileIconUnfinishedTask ? undefined : (fileColor ?? undefined);
+    const dragIconColor = showFileIconUnfinishedTask ? undefined : (effectiveFileColor ?? undefined);
     const shouldShowCompactExtensionBadge = isCompactMode && (isBaseFile || isCanvasFile);
 
     const fileTitleElement = useMemo(() => {
@@ -472,7 +493,7 @@ export const FileItem = React.memo(function FileItem({
                 style={
                     {
                         '--filename-rows': appearanceSettings.titleRows,
-                        ...(applyColorToName ? { '--nn-file-name-custom-color': fileColor } : {})
+                        ...(applyColorToName ? { '--nn-file-name-custom-color': effectiveFileColor } : {})
                     } as React.CSSProperties
                 }
             >
@@ -480,7 +501,7 @@ export const FileItem = React.memo(function FileItem({
                 {extensionSuffix.length > 0 && <span className="nn-file-ext-suffix">{extensionSuffix}</span>}
             </div>
         );
-    }, [appearanceSettings.titleRows, extensionSuffix, fileColor, applyColorToName, highlightedName]);
+    }, [appearanceSettings.titleRows, extensionSuffix, effectiveFileColor, applyColorToName, highlightedName]);
 
     const { shouldShowFileTags, hasVisiblePillRows, pillRows } = useFileItemPills({
         file,

@@ -965,8 +965,8 @@ export const STRINGS_ZH_CN = {
             },
             fileNameIconMap: {
                 name: '文件名图标映射',
-                desc: '包含指定文本的文件将获得指定图标。每行一个映射：文本=图标',
-                placeholder: '# 文本=图标\n会议=LiCalendar\n发票=PhReceipt',
+                desc: '包含指定文本的文件将获得指定图标。可选添加颜色 :#hex。每行一个映射：文本=图标 或 文本=图标:#颜色',
+                placeholder: '# 文本=图标\n# 文本=图标:#颜色\n会议=LiCalendar\n发票=PhReceipt:#ef4444',
                 editTooltip: '编辑映射'
             },
             showCategoryIcons: {
@@ -975,8 +975,8 @@ export const STRINGS_ZH_CN = {
             },
             fileTypeIconMap: {
                 name: '文件类型图标映射',
-                desc: '具有指定扩展名的文件将获得指定图标。每行一个映射：扩展名=图标',
-                placeholder: '# Extension=icon\ncpp=LiFileCode\npdf=RaBook',
+                desc: '具有指定扩展名的文件将获得指定图标。可选添加颜色 :#hex。每行一个映射：扩展名=图标 或 扩展名=图标:#颜色',
+                placeholder: '# 扩展名=图标\n# 扩展名=图标:#颜色\ncpp=LiFileCode\npdf=RaBook:#ef4444',
                 editTooltip: '编辑映射'
             },
             optimizeNoteHeight: {

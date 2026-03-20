@@ -28,7 +28,8 @@ import {
     deserializeIconFromFrontmatter,
     normalizeIconMapEntry,
     normalizeIconMapRecord,
-    normalizeCanonicalIconId
+    normalizeCanonicalIconId,
+    parseIconColorSuffix
 } from '../utils/iconizeFormat';
 import { sanitizeRecord } from '../utils/recordUtils';
 
@@ -51,6 +52,7 @@ interface RuleRow {
     id: string;
     keyInput: string;
     iconId: IconId;
+    color: string | null;
 }
 
 /** DOM element references for a rendered rule row */
@@ -58,6 +60,7 @@ interface RowControls {
     rowEl: HTMLDivElement;
     inputEl: HTMLInputElement;
     iconSpan: HTMLSpanElement;
+    colorSwatchEl: HTMLButtonElement;
 }
 
 /**
@@ -113,11 +116,13 @@ export class FileIconRuleEditorModal extends Modal {
 
         const fallbackIconId = this.options.fallbackIconId ?? 'file';
         return entries.map(([key, iconValue]) => {
-            const canonicalIconId = deserializeIconFromFrontmatter(iconValue) ?? fallbackIconId;
+            const { base, color } = parseIconColorSuffix(iconValue);
+            const canonicalIconId = deserializeIconFromFrontmatter(base) ?? fallbackIconId;
             return {
                 id: this.nextRowId(),
                 keyInput: key,
-                iconId: normalizeCanonicalIconId(canonicalIconId)
+                iconId: normalizeCanonicalIconId(canonicalIconId),
+                color
             };
         });
     }
@@ -182,6 +187,18 @@ export class FileIconRuleEditorModal extends Modal {
                 })
             );
 
+            const colorSwatchEl = rowEl.createEl('button', {
+                cls: 'nn-action-btn nn-file-icon-rule-color-swatch',
+                attr: { type: 'button', 'aria-label': 'Color' }
+            });
+            const swatchInner = colorSwatchEl.createDiv({ cls: 'nn-setting-color-swatch' });
+            swatchInner.style.backgroundColor = row.color ?? 'transparent';
+            this.rowDisposers.push(
+                addAsyncEventListener(colorSwatchEl, 'click', () => {
+                    this.openColorPicker(row.id);
+                })
+            );
+
             const inputEl = rowEl.createEl('input', {
                 cls: 'nn-input nn-file-icon-rule-key',
                 attr: {
@@ -207,7 +224,7 @@ export class FileIconRuleEditorModal extends Modal {
                 })
             );
 
-            this.rowControls.set(row.id, { rowEl, inputEl, iconSpan });
+            this.rowControls.set(row.id, { rowEl, inputEl, iconSpan, colorSwatchEl });
         });
 
         this.updateApplyButtonState();
@@ -251,7 +268,7 @@ export class FileIconRuleEditorModal extends Modal {
     /** Appends a new empty rule row and focuses its input */
     private addRow(): void {
         const fallbackIconId = this.options.fallbackIconId ?? 'file';
-        this.rows.push({ id: this.nextRowId(), keyInput: '', iconId: fallbackIconId });
+        this.rows.push({ id: this.nextRowId(), keyInput: '', iconId: fallbackIconId, color: null });
         this.renderRows();
         const newRow = this.rows[this.rows.length - 1];
         const controls = this.rowControls.get(newRow.id);
@@ -305,6 +322,45 @@ export class FileIconRuleEditorModal extends Modal {
 
             picker.open();
         });
+    }
+
+    /** Opens the color picker modal for a specific rule row */
+    private openColorPicker(rowId: string): void {
+        const row = this.rows.find(candidate => candidate.id === rowId);
+        if (!row) {
+            return;
+        }
+
+        runAsyncAction(async () => {
+            const { ColorPickerModal } = await import('./ColorPickerModal');
+            const modal = new ColorPickerModal(this.app, {
+                title: 'Color',
+                initialColor: row.color,
+                settingsProvider: this.options.metadataService.getSettingsProvider(),
+                onChooseColor: async (color: string | null) => {
+                    this.setRowColor(rowId, color);
+                }
+            });
+            modal.open();
+        });
+    }
+
+    /** Updates the color for a specific rule row and refreshes its swatch preview */
+    private setRowColor(rowId: string, color: string | null): void {
+        const row = this.rows.find(candidate => candidate.id === rowId);
+        if (!row) {
+            return;
+        }
+
+        row.color = color;
+        const controls = this.rowControls.get(rowId);
+        if (controls) {
+            const swatchInner = controls.colorSwatchEl.querySelector('.nn-setting-color-swatch') as HTMLElement | null;
+            if (swatchInner) {
+                swatchInner.style.backgroundColor = color ?? 'transparent';
+            }
+        }
+        this.updateApplyButtonState();
     }
 
     /** Updates the icon for a specific rule row and refreshes its preview */
@@ -376,7 +432,8 @@ export class FileIconRuleEditorModal extends Modal {
 
         const draft = sanitizeRecord<string>(undefined);
         this.rows.forEach(row => {
-            draft[row.keyInput] = row.iconId;
+            const value = row.color ? `${row.iconId}:${row.color}` : row.iconId;
+            draft[row.keyInput] = value;
         });
 
         const normalized: Record<string, string> = normalizeIconMapRecord(draft, this.options.normalizeKey);
